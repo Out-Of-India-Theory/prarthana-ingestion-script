@@ -5,6 +5,12 @@ type IngestionRequest struct {
 	EndID   int `json:"end_id" binding:"required,max=100000"`
 }
 
+type TranslationRequest struct {
+	IngestionRequest
+	// Context tells the translator what the verses are about, e.g. whom a hymn addresses.
+	Context string `json:"context" binding:"max=500"`
+}
+
 type ShlokaSheetResponse struct {
 	Records []map[string]interface{} `json:"records"`
 }
