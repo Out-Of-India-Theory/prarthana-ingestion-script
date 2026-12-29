@@ -17,6 +17,8 @@ import (
 	"time"
 )
 
+const sheetPageSize = 500
+
 type ZohoService struct {
 	logger        *zap.Logger
 	configuration *configuration.Configuration
@@ -78,41 +80,58 @@ func (s *ZohoService) RefreshAccessToken() (string, error) {
 }
 
 func (s *ZohoService) GetSheetData(ctx context.Context, sheetName string, response interface{}) error {
+	body, err := s.fetchRecords(ctx, sheetName, 0, 0)
+	if err != nil {
+		return err
+	}
+	// Zoho answers 200 with an empty body when a worksheet is too large for one reply.
+	if len(body) == 0 {
+		body, err = util.ReadSheetPages(sheetPageSize, func(start, count int) ([]byte, error) {
+			return s.fetchRecords(ctx, sheetName, start, count)
+		})
+		if err != nil {
+			return fmt.Errorf("failed to read worksheet in pages: %w", err)
+		}
+	}
+	if err := json.Unmarshal(body, &response); err != nil {
+		return fmt.Errorf("failed to parse response body: %w", err)
+	}
+	return nil
+}
+
+// fetchRecords reads the whole worksheet, or only count records from start when count is set.
+func (s *ZohoService) fetchRecords(ctx context.Context, sheetName string, start, count int) ([]byte, error) {
 	accessToken := util.GetZohoAccessTokenFromContext(ctx)
-	url1 := fmt.Sprintf("https://sheet.zoho.in/api/v2/%s", s.configuration.ZohoConfig.SheetId)
+	apiURL := fmt.Sprintf("https://sheet.zoho.in/api/v2/%s", s.configuration.ZohoConfig.SheetId)
 	data := url.Values{}
 	data.Set("method", "worksheet.records.fetch")
 	data.Set("worksheet_name", sheetName)
 	data.Set("header_row", "1")
-
-	// Create a new HTTP request with POST method
-	req, err := http.NewRequest(http.MethodPost, url1, strings.NewReader(data.Encode()))
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
+	if count > 0 {
+		data.Set("records_start_index", strconv.Itoa(start))
+		data.Set("count", strconv.Itoa(count))
 	}
 
-	// Set the required headers
+	req, err := http.NewRequest(http.MethodPost, apiURL, strings.NewReader(data.Encode()))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
 	req.Header.Set("Authorization", "Zoho-oauthtoken "+accessToken)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
+		return nil, fmt.Errorf("failed to send request: %w", err)
 	}
 	defer resp.Body.Close()
 
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
 	if resp.StatusCode != http.StatusOK {
-		body, _ := ioutil.ReadAll(resp.Body)
-		return fmt.Errorf("error response from server: %s", string(body))
+		return nil, fmt.Errorf("error response from server: %s", string(body))
 	}
-	bytes, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return fmt.Errorf("failed to read response body: %w", err)
-	}
-	err = json.Unmarshal(bytes, &response)
-	if err != nil {
-		return fmt.Errorf("failed to parse response body: %w", err)
-	}
-	return nil
+	return body, nil
 }
 
 func (s *ZohoService) SetSheetData(ctx context.Context, sheetName string, row int, columnIndexes []int, dataArray []interface{}) error {
