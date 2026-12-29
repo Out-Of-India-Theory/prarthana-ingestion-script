@@ -137,10 +137,9 @@ func (s *SearchIngestionService) IngestPoojaSearch(ctx context.Context) error {
 				deities = append(deities, deity.Title[language])
 			}
 			price, _ := strconv.Atoi(doc.Price)
-			// Hidden keywords entered in the Control Center, then collection names.
-			searchKeywords := append([]string{}, doc.SearchKeywords[language]...)
+			collectionNames := []string{}
 			for _, collection := range doc.Collections {
-				searchKeywords = append(searchKeywords, util.GetLanguageOrDefaultText(collection.Title, language))
+				collectionNames = append(collectionNames, util.GetLanguageOrDefaultText(collection.Title, language))
 			}
 			esDoc := entity.PoojaESDocument{
 				ID:             doc.ID,
@@ -149,7 +148,7 @@ func (s *SearchIngestionService) IngestPoojaSearch(ctx context.Context) error {
 				ThumbnailUrl:   doc.ThumbnailUrl,
 				DeityNames:     deities,
 				Price:          price,
-				SearchKeywords: searchKeywords,
+				SearchKeywords: collectionNames,
 			}
 			if err := s.prarthanaESRepository.InsertPoojaSearchDocument(esDoc); err != nil {
 				return fmt.Errorf("failed to index prarthana document for ID '%s', lang '%s': %w", doc.ID, language, err)
