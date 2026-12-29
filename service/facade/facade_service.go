@@ -7,6 +7,7 @@ import (
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/deity_ingestion"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/prarthana_ingestion"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/search_ingestion"
+	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/sheet_rows"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/shlok_ingestion"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/shlok_translation"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/stotra_ingestion"
@@ -28,6 +29,7 @@ type FacadeService struct {
 	shlokTranslationService   shlok_translation.Service
 	syncService               sync.Service
 	zohoSyncService           zoho_sync.Service
+	sheetRowsService          sheet_rows.Service
 }
 
 func InitFacadeService(
@@ -42,6 +44,7 @@ func InitFacadeService(
 	shlokTranslationService shlok_translation.Service,
 	syncService sync.Service,
 	zohoSyncService zoho_sync.Service,
+	sheetRowsService sheet_rows.Service,
 ) *FacadeService {
 	return &FacadeService{
 		logger:                    logging.WithContext(ctx),
@@ -55,6 +58,7 @@ func InitFacadeService(
 		shlokTranslationService:   shlokTranslationService,
 		syncService:               syncService,
 		zohoSyncService:           zohoSyncService,
+		sheetRowsService:          sheetRowsService,
 	}
 }
 
@@ -92,4 +96,8 @@ func (s *FacadeService) SyncService() sync.Service {
 
 func (s *FacadeService) ZohoSyncService() zoho_sync.Service {
 	return s.zohoSyncService
+}
+
+func (s *FacadeService) SheetRowsService() sheet_rows.Service {
+	return s.sheetRowsService
 }

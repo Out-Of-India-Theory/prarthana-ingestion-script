@@ -14,6 +14,7 @@ import (
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/facade"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/prarthana_ingestion"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/search_ingestion"
+	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/sheet_rows"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/shlok_ingestion"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/shlok_translation"
 	"github.com/Out-Of-India-Theory/prarthana-ingestion-script/service/stotra_ingestion"
@@ -41,8 +42,9 @@ func InitServer(ctx context.Context, app *app.App, configuration *configuration.
 	shlokTranslationService := shlok_translation.InitShlokTranslationService(ctx, zohoService, platformaiClientRepository, *configuration)
 	syncService := sync.InitSyncService(ctx, prarthanaDataMongoRepository, prodPrarthanaDataMongoRepository)
 	zohoSyncService := zoho_sync.InitZohoSyncService(ctx, prodPrarthanaDataMongoRepository, zohoService)
+	sheetRowsService := sheet_rows.InitSheetRowsService(ctx, zohoService)
 
-	facadeService := facade.InitFacadeService(ctx, configuration, shlokIngestionService, stotraIngestionService, prarthanaIngestionService, deityIngestionService, zohoService, searchIngestionService, shlokTranslationService, syncService, zohoSyncService)
+	facadeService := facade.InitFacadeService(ctx, configuration, shlokIngestionService, stotraIngestionService, prarthanaIngestionService, deityIngestionService, zohoService, searchIngestionService, shlokTranslationService, syncService, zohoSyncService, sheetRowsService)
 	registerMiddleware(app, configuration)
 	registerRoutes(ctx, app, facadeService, configuration)
 
