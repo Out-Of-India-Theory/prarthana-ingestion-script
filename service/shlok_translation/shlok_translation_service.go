@@ -39,16 +39,38 @@ func InitShlokTranslationService(ctx context.Context,
 	}
 }
 
-func (s *ShlokTranslationService) GetTranslation(ctx context.Context, text []string, lang string, promptId int) []ai_platform.TranslateText {
-	translatedText, err := s.aiplatformClientRepository.BatchTranslateText(ctx, text, lang, promptId)
-	if err != nil {
-		log.Printf("Error translating to %s: %v", lang, err)
-		return nil
+// The sheet spells it "odiya"; the AI platform only accepts "odia".
+var platformLanguage = map[string]string{"odiya": "odia"}
+
+const (
+	maxAttempts        = 2
+	missingTranslation = "[MISSING]"
+)
+
+func (s *ShlokTranslationService) translate(ctx context.Context, text, verseContext, lang string, promptId int) string {
+	if name, ok := platformLanguage[lang]; ok {
+		lang = name
 	}
-	return translatedText
+	texts := []string{text}
+	if verseContext != "" {
+		texts = []string{"Context: " + verseContext, text}
+	}
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		translations, err := s.aiplatformClientRepository.BatchTranslateText(ctx, texts, lang, promptId)
+		if err != nil {
+			log.Printf("Error translating to %s (attempt %d): %v", lang, attempt, err)
+			continue
+		}
+		for _, t := range translations {
+			if t.Index == len(texts)-1 && strings.TrimSpace(t.Translation) != "" {
+				return t.Translation
+			}
+		}
+	}
+	return missingTranslation
 }
 
-func (s *ShlokTranslationService) GenerateShlokaTranslation(ctx context.Context, startId, endId int) error {
+func (s *ShlokTranslationService) GenerateShlokaTranslation(ctx context.Context, startId, endId int, verseContext string) error {
 	var response entity.ShlokaSheetResponse
 	err := s.zohoService.GetSheetData(ctx, "shloka", &response)
 	if err != nil {
@@ -88,12 +110,7 @@ func (s *ShlokTranslationService) GenerateShlokaTranslation(ctx context.Context,
 				wg.Add(2)
 				go func(textLang string) {
 					defer wg.Done()
-					textInput := []string{textSanskrit}
-					raw := s.GetTranslation(ctx, textInput, textLang, configuration.GetConfig().Prompts.TransliterationPrompt)
-					translated := "[MISSING]"
-					if len(raw) > 0 && strings.TrimSpace(raw[0].Translation) != "" {
-						translated = raw[0].Translation
-					}
+					translated := s.translate(ctx, textSanskrit, "", textLang, configuration.GetConfig().Prompts.TransliterationPrompt)
 					mu.Lock()
 					texts["text_"+textLang] = translated
 					mu.Unlock()
@@ -101,12 +118,7 @@ func (s *ShlokTranslationService) GenerateShlokaTranslation(ctx context.Context,
 
 				go func(textLang string) {
 					defer wg.Done()
-					textInput := []string{textSanskrit}
-					trans := s.GetTranslation(ctx, textInput, textLang, configuration.GetConfig().Prompts.TranslationPrompt)
-					translated := "[MISSING]"
-					if len(trans) > 0 && strings.TrimSpace(trans[0].Translation) != "" {
-						translated = trans[0].Translation
-					}
+					translated := s.translate(ctx, textSanskrit, verseContext, textLang, configuration.GetConfig().Prompts.TranslationPrompt)
 					mu.Lock()
 					texts["translation_"+textLang] = translated
 					mu.Unlock()
