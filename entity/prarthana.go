@@ -93,14 +93,15 @@ type CollectionDocument struct {
 }
 
 type PoojaMongoDocument struct {
-	ID           string               `bson:"_id"`
-	Title        map[string]string    `bson:"title"`
-	Key          string               `bson:"key"`
-	Deities      []DeityDocument      `bson:"deities"`
-	Variants     []Variant            `bson:"variants"`
-	ThumbnailUrl string               `bson:"thumbnail_image_url"`
-	Price        string               `bson:"price"`
-	Collections  []CollectionDocument `bson:"collections"`
+	ID             string               `bson:"_id"`
+	Title          map[string]string    `bson:"title"`
+	Key            string               `bson:"key"`
+	Deities        []DeityDocument      `bson:"deities"`
+	Variants       []Variant            `bson:"variants"`
+	ThumbnailUrl   string               `bson:"thumbnail_image_url"`
+	Price          string               `bson:"price"`
+	Collections    []CollectionDocument `bson:"collections"`
+	SearchKeywords map[string][]string  `bson:"search_keywords"`
 }
 
 type PoojaESDocument struct {
