@@ -84,8 +84,9 @@ func (s *ZohoService) GetSheetData(ctx context.Context, sheetName string, respon
 	if err != nil {
 		return err
 	}
-	// Zoho answers 200 with an empty body when a worksheet is too large for one reply.
-	if len(body) == 0 {
+	// Zoho answers 200 with a blank or cut-off body when a worksheet is too large for one reply.
+	if !json.Valid(body) {
+		s.logger.Info("reading worksheet in pages", zap.String("worksheet", sheetName), zap.Int("reply_bytes", len(body)))
 		body, err = util.ReadSheetPages(sheetPageSize, func(start, count int) ([]byte, error) {
 			return s.fetchRecords(ctx, sheetName, start, count)
 		})
