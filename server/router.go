@@ -32,6 +32,7 @@ func registerRoutes(ctx context.Context, app *app.App, service facade.Service, c
 		prarthanaIngestionV1.POST("/sync/prarthanas", am.ZohoAuthMiddleware(), prarthanaIngestionController.SyncPrarthanas)
 		prarthanaIngestionV1.POST("/sync/stotras", am.ZohoAuthMiddleware(), prarthanaIngestionController.SyncStotras)
 		prarthanaIngestionV1.POST("/sync/shloks", am.ZohoAuthMiddleware(), prarthanaIngestionController.SyncShloks)
+		prarthanaIngestionV1.POST("/sheet/rows", am.ZohoAuthMiddleware(), prarthanaIngestionController.AddSheetRows)
 		prarthanaIngestionV1.POST("/zoho-sync/prarthana/:id", prarthanaIngestionController.SyncPrarthanaToSheet)
 	}
 	app.Engine.LoadHTMLGlob("ingestion/*.html")

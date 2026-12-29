@@ -154,6 +154,44 @@ func (s *ZohoService) SetSheetData(ctx context.Context, sheetName string, row in
 	return nil
 }
 
+// AddSheetRows appends rows, keyed by header name, after the last used row of the worksheet.
+func (s *ZohoService) AddSheetRows(ctx context.Context, sheetName string, rows []map[string]interface{}) error {
+	rowsJSON, err := json.Marshal(rows)
+	if err != nil {
+		return fmt.Errorf("failed to marshal rows: %w", err)
+	}
+	payload := url.Values{}
+	payload.Set("method", "worksheet.records.add")
+	payload.Set("worksheet_name", sheetName)
+	payload.Set("header_row", "1")
+	payload.Set("json_data", string(rowsJSON))
+
+	apiURL := fmt.Sprintf("https://sheet.zoho.in/api/v2/%s", s.configuration.ZohoConfig.SheetId)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, strings.NewReader(payload.Encode()))
+	if err != nil {
+		return fmt.Errorf("failed to create request: %w", err)
+	}
+	req.Header.Set("Authorization", "Zoho-oauthtoken "+util.GetZohoAccessTokenFromContext(ctx))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("Zoho API request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("failed to read response body: %w", err)
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &result) != nil || result.Status != "success" {
+		return fmt.Errorf("Zoho API error (%d): %s", resp.StatusCode, string(body))
+	}
+	return nil
+}
+
 func (s *ZohoService) AddUUIDToSheet(ctx context.Context, sheetName string, uuid string, row int) error {
 	accessToken := util.GetZohoAccessTokenFromContext(ctx)
 	resourceID := s.configuration.ZohoConfig.SheetId
